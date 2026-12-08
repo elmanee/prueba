@@ -19,7 +19,7 @@ services:
       - key: APP_JWT_SECRET
         generateValue: true
       - key: WEB_ALLOWED_ORIGINS
-        value: https://gpago-web.onrender.com
+        value: https://gpago-web-fqsh.onrender.com
       - key: SMTP_USER
         sync: false
       - key: SMTP_APP_PASSWORD
