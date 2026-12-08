@@ -33,6 +33,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -314,6 +315,10 @@ class PagoServicioServiceImplTest {
     @Test
     @DisplayName("Debe consultar transacción existente por referencia")
     void consultarTransaccion_exitoso() {
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                "cliente@banco.com", "pass", Collections.singletonList(new SimpleGrantedAuthority("ROLE_CLIENTE")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
         TransaccionServicio tx = TransaccionServicio.builder()
                 .referencia("REF-12345")
                 .estado(EstadoTransaccion.TIMEOUT)

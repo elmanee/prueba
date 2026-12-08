@@ -1,6 +1,7 @@
 package com.proyecto.servicios.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
@@ -9,6 +10,9 @@ import lombok.Data;
  */
 @Data
 public class ClienteActualizarRequestDTO {
+
+    @NotNull(message = "La versión actual del cliente es obligatoria")
+    private Long version;
 
     /** Criterio de identificación del cliente (al menos id es obligatorio). */
     @Valid

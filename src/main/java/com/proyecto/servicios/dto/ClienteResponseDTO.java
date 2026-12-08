@@ -6,6 +6,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * DTO de respuesta para datos de Cliente.
@@ -15,6 +16,7 @@ import java.time.LocalDateTime;
 @Builder
 public class ClienteResponseDTO {
     private Long id;
+    private Long version;
     private String nombre;
     private String segundoNombre;
     private String apellidoPaterno;
@@ -22,9 +24,13 @@ public class ClienteResponseDTO {
     private String curp;
     private String rfc;
     private LocalDate fechaNacimiento;
+    private String entidadNacimiento;
     private String sexo;
+    private Short sexoId;
     private String nacionalidad;
+    private Short nacionalidadId;
     private String estadoCivil;
+    private Short estadoCivilId;
     private String telefonoMovil;
     private String telefonoAlternativo;
     private String ocupacion;
@@ -33,4 +39,6 @@ public class ClienteResponseDTO {
     private Boolean activo;
     private LocalDateTime creadoEn;
     private String correo;
+    private DomicilioResponseDTO domicilio;
+    private List<CuentaResponseDTO> cuentas;
 }

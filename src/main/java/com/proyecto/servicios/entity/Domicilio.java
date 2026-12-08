@@ -47,4 +47,10 @@ public class Domicilio {
     @NotBlank @Size(max = 50)
     @Column(nullable = false, length = 50)
     private String pais;
+
+    @Column(name = "asentamiento_id")
+    private Integer asentamientoId;
+
+    @Column(name = "pais_id")
+    private Short paisId;
 }

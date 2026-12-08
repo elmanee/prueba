@@ -12,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.cache.annotation.Cacheable;
 
 import com.proyecto.servicios.entity.gestopago.GestoPagoProducto;
 import com.proyecto.servicios.repository.gestopago.GestoPagoProductoRepository;
@@ -63,7 +62,6 @@ public class ProductoServiceImpl implements ProductoService {
      *                                     autenticación o timeout
      */
     @Override
-    @Cacheable(value = "productosGestoPago", unless = "#result == null")
     public ProductListResponse obtenerListaProductos() {
         log.info("Iniciando consulta de lista de productos GestoPago. distribuidor={}",
                 idDistribuidor);

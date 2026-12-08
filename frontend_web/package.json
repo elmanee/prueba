@@ -1,0 +1,13 @@
+{
+  "name": "gpago-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "bootstrap-icons": "^1.13.2"
+  }
+}

@@ -21,9 +21,9 @@ public class GestoPagoProductScheduler {
     public void sincronizarCatalogoProductos() {
         log.info("Iniciando tarea programada: Sincronización de catálogo de productos GestoPago...");
         try {
-            // Llamada al servicio que ahora está cacheado y consume la API
+            // Llamada al servicio que consume la API externa y persiste el catálogo local
             var productos = productoService.obtenerListaProductos();
-            log.info("Tarea programada finalizada con éxito. Productos procesados/cacheados: {}",
+            log.info("Tarea programada finalizada con éxito. Productos procesados: {}",
                     (productos != null && productos.getDatos() != null) ? productos.getDatos().size() : 0);
         } catch (Exception e) {
             log.error("Error durante la sincronización del catálogo de productos: {}", e.getMessage(), e);

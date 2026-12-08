@@ -12,11 +12,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.context.annotation.Profile;
 
 /**
  * Controlador REST para operaciones transaccionales de pago, recarga, consulta y conciliación de servicios.
  */
 @RestController
+@Profile("!simulacion")
 @RequestMapping("/api/v1/servicios")
 @RequiredArgsConstructor
 @Tag(name = "Pagos y Recargas", description = "Endpoints para el pago de servicios, recargas, consulta y conciliación mediante GestoPago")

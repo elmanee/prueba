@@ -30,6 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -37,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
+@Profile("!simulacion")
 @Slf4j
 @RequiredArgsConstructor
 public class PagoServicioServiceImpl implements PagoServicioService {
@@ -306,6 +308,8 @@ public class PagoServicioServiceImpl implements PagoServicioService {
         TransaccionServicio tx = transaccionRepository.findByReferencia(referencia)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró transacción con la referencia: " + referencia));
 
+        validarAccesoTransaccion(tx);
+
         return PagoServicioResponseDTO.builder()
                 .folio(tx.getReferencia())
                 .estatus(tx.getEstado())
@@ -376,6 +380,28 @@ public class PagoServicioServiceImpl implements PagoServicioService {
                     );
                 }
             }
+        }
+    }
+
+    private void validarAccesoTransaccion(TransaccionServicio transaccion) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            throw new AccesoDenegadoException("Se requiere una sesión para consultar la transacción.");
+        }
+
+        boolean ejecutivo = auth.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_EJECUTIVO".equals(authority.getAuthority()));
+        if (ejecutivo) {
+            return;
+        }
+
+        String correoTitular = transaccion.getCuenta() != null
+                && transaccion.getCuenta().getCliente() != null
+                && transaccion.getCuenta().getCliente().getUsuario() != null
+                ? transaccion.getCuenta().getCliente().getUsuario().getCorreo()
+                : null;
+        if (correoTitular == null || !correoTitular.equalsIgnoreCase(auth.getName())) {
+            throw new AccesoDenegadoException("No tiene autorización para consultar esta transacción.");
         }
     }
 

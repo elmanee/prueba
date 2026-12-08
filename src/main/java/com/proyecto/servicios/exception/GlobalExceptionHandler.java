@@ -6,6 +6,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
+import com.proyecto.servicios.exception.ConflictoSesionActivaException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
@@ -96,6 +98,24 @@ public class GlobalExceptionHandler {
                 "Credenciales inválidas o usuario inactivo"
         );
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleEstadoHttp(ResponseStatusException ex) {
+        HttpStatus estado = HttpStatus.valueOf(ex.getStatusCode().value());
+        ErrorResponse error = new ErrorResponse(
+                LocalDateTime.now(),
+                estado.value(),
+                estado.getReasonPhrase(),
+                ex.getReason() == null ? "La solicitud no pudo procesarse" : ex.getReason()
+        );
+        return ResponseEntity.status(estado).body(error);
+    }
+
+    @ExceptionHandler(ConflictoSesionActivaException.class)
+    public ResponseEntity<com.proyecto.servicios.dto.AuthConflictResponseDTO> handleConflictoSesion(
+            ConflictoSesionActivaException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getResponse());
     }
 
     @ExceptionHandler({AccesoDenegadoException.class, org.springframework.security.access.AccessDeniedException.class})

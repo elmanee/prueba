@@ -4,6 +4,7 @@ import com.proyecto.servicios.dto.*;
 import com.proyecto.servicios.service.ClienteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -39,14 +40,20 @@ public class ClienteOnboardingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(clienteService.registrarCliente(dto));
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<ClienteResponseDTO> obtenerPropio(Authentication authentication) {
+        return ResponseEntity.ok(clienteService.obtenerPropio(authentication));
+    }
+
     /**
      * POST /api/v1/clientes/buscar
      * Busca clientes por criterios dinámicos combinables (todos opcionales).
      * Enviar {} retorna todos los clientes.
      */
     @PostMapping("/buscar")
-    public ResponseEntity<List<ClienteResponseDTO>> buscar(@RequestBody ClienteSearchRequestDTO filtros) {
-        return ResponseEntity.ok(clienteService.buscar(filtros));
+    public ResponseEntity<List<ClienteResponseDTO>> buscar(
+            @RequestBody ClienteSearchRequestDTO filtros, Authentication authentication) {
+        return ResponseEntity.ok(clienteService.buscar(filtros, authentication));
     }
 
     /**
@@ -56,8 +63,9 @@ public class ClienteOnboardingController {
      */
     @PutMapping("/actualizar")
     public ResponseEntity<ClienteResponseDTO> actualizar(
-            @Valid @RequestBody ClienteActualizarRequestDTO req) {
-        return ResponseEntity.ok(clienteService.actualizarCliente(req.getBusqueda(), req.getCambios()));
+            @Valid @RequestBody ClienteActualizarRequestDTO req, Authentication authentication) {
+        return ResponseEntity.ok(clienteService.actualizarCliente(
+                req.getBusqueda(), req.getCambios(), req.getVersion(), authentication));
     }
 
     /**
@@ -65,8 +73,14 @@ public class ClienteOnboardingController {
      * Da de baja lógica al cliente cuyo id viene en el body.
      */
     @DeleteMapping("/baja")
-    public ResponseEntity<Void> darDeBaja(@RequestBody ClienteSearchRequestDTO req) {
-        clienteService.darDeBaja(req);
+    public ResponseEntity<Void> darDeBaja(@RequestBody ClienteSearchRequestDTO req, Authentication authentication) {
+        clienteService.darDeBaja(req, authentication);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reactivar")
+    public ResponseEntity<Void> reactivar(@RequestBody ClienteSearchRequestDTO req, Authentication authentication) {
+        clienteService.reactivar(req, authentication);
         return ResponseEntity.noContent().build();
     }
 }

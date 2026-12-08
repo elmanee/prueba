@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: gpago-api
+    runtime: docker
+    plan: free
+    region: ohio
+    branch: feature/integracion-pagos-gestopago
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: simulacion,render
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: WEB_ALLOWED_ORIGINS
+        value: https://gpago-web.onrender.com
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_APP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=70.0 -XX:+UseSerialGC
+
+  - type: web
+    name: gpago-web
+    runtime: node
+    plan: free
+    branch: feature/integracion-pagos-gestopago
+    rootDir: frontend_web
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: API_BASE_URL
+        fromService:
+          type: web
+          name: gpago-api
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
