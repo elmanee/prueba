@@ -15,6 +15,11 @@ public class Cliente {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Builder.Default
+    @Column(nullable = false)
+    private Long version = 0L;
+
     @NotBlank @Size(min = 2, max = 50)
     @Pattern(regexp = "^[a-zA-ZñÑáéíóúÁÉÍÓÚ\\s]+$")
     @Column(nullable = false, length = 50)
@@ -46,18 +51,31 @@ public class Cliente {
     @NotNull @Past
     @Column(name = "fecha_nacimiento", nullable = false)
     private LocalDate fechaNacimiento;
+
+    @Size(max = 40)
+    @Column(name = "entidad_nacimiento", length = 40)
+    private String entidadNacimiento;
     
     @NotBlank @Size(max = 20)
     @Column(nullable = false, length = 20)
     private String sexo;
+
+    @Column(name = "sexo_id")
+    private Short sexoId;
     
     @NotBlank @Size(max = 50)
     @Column(nullable = false, length = 50)
     private String nacionalidad;
+
+    @Column(name = "nacionalidad_id")
+    private Short nacionalidadId;
     
     @NotBlank @Size(max = 50)
     @Column(name = "estado_civil", nullable = false, length = 50)
     private String estadoCivil;
+
+    @Column(name = "estado_civil_id")
+    private Short estadoCivilId;
     
     @NotBlank @Pattern(regexp = "^[0-9]{10}$")
     @Column(name = "telefono_movil", nullable = false, length = 10)
@@ -85,6 +103,9 @@ public class Cliente {
 
     @Column(name = "creado_en", insertable = false, updatable = false)
     private LocalDateTime creadoEn;
+
+    @Column(name = "fecha_registro", insertable = false, updatable = false)
+    private LocalDateTime fechaRegistro;
 
     @OneToOne(mappedBy = "cliente", cascade = CascadeType.ALL)
     private Usuario usuario;

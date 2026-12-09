@@ -3,3 +3,9 @@ build/
 .idea/
 *.log
 .git/
+frontend_web/
+gpago_app/
+scripts/
+CONTEXTO_PARA_IA.md
+image*.png
+image.png

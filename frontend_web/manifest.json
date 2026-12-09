@@ -1,0 +1,10 @@
+{
+  "name": "GPago",
+  "short_name": "GPago",
+  "description": "Pagos de servicios y administración de cuenta",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f2f0",
+  "theme_color": "#17332d",
+  "icons": []
+}

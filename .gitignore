@@ -1,5 +1,11 @@
 .gradle
 build/
+node_modules/
+**/node_modules/
+.env
+.env.*
+!.env.example
+CONTEXTO_PARA_IA.md
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
@@ -41,3 +47,5 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+/src/main/resources/application-local.properties

@@ -32,4 +32,6 @@ public class ClienteUpdateDTO {
     private String municipio;
     private String estado;
     private String pais;
+    private Integer asentamientoId;
+    private Short paisId;
 }
