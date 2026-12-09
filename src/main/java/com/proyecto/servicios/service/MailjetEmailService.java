@@ -46,18 +46,41 @@ public class MailjetEmailService {
         Map<String, Object> payload = Map.of("Messages", List.of(mensaje));
 
         try {
-            client.post()
+            Map<?, ?> respuesta = client.post()
                     .uri(SEND_API)
                     .contentType(MediaType.APPLICATION_JSON)
                     .headers(headers -> headers.setBasicAuth(apiKey, secretKey))
                     .body(payload)
                     .retrieve()
-                    .toBodilessEntity();
+                    .body(Map.class);
+
+            Object mensajes = respuesta == null ? null : respuesta.get("Messages");
+            if (!(mensajes instanceof List<?> lista) || lista.isEmpty()
+                    || !(lista.get(0) instanceof Map<?, ?> resultado)) {
+                throw new IllegalStateException("Mailjet devolvió una respuesta sin estado de mensaje.");
+            }
+            String estado = String.valueOf(resultado.get("Status"));
+            if (!"success".equalsIgnoreCase(estado)) {
+                throw new IllegalStateException("Mailjet rechazó el mensaje: " + describirError(resultado));
+            }
         } catch (RuntimeException ex) {
             log.warn("Falló el envío HTTPS de correo por Mailjet ({}): {}",
                     ex.getClass().getSimpleName(), ex.getMessage());
             throw ex;
         }
+    }
+
+    private String describirError(Map<?, ?> resultado) {
+        Object errores = resultado.get("Errors");
+        if (errores instanceof List<?> lista && !lista.isEmpty()) {
+            return lista.stream()
+                    .filter(Map.class::isInstance)
+                    .map(Map.class::cast)
+                    .map(error -> String.valueOf(error.getOrDefault("ErrorMessage", "error sin descripción")))
+                    .reduce((a, b) -> a + "; " + b)
+                    .orElse("error sin descripción");
+        }
+        return "respuesta sin detalles";
     }
 
     private boolean noVacio(String valor) {
