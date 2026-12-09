@@ -1671,6 +1671,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-weight: 600;
 }
 
+.ticket-modal .ticket-legend, .result-card .ticket-legend {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.ticket-modal .ticket-legend dd, .result-card .ticket-legend dd {
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
 .mono {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 0.72rem;

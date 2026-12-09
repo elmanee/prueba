@@ -223,11 +223,14 @@ public class PagoSimuladoService {
         if (historialAjeno) {
             return jdbc.query("""
                     SELECT p.id, p.estado, p.id_servicio, p.id_producto,
-                           COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto, p.destino_ultimos4,
+                           COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto,
+                           COALESCE(sp.descripcion, '') AS leyenda_producto, t.referencia_interna_upc,
+                           p.destino_ultimos4,
                            p.monto, s.contabilizado - s.reservado AS disponible, p.creado_en
                       FROM simulacion_pagos p
                       JOIN simulacion_saldos s ON s.cuenta_id = p.cuenta_id
                       LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
+                      LEFT JOIN simulacion_tickets t ON t.pago_id = p.id
                      WHERE p.estado = 'CAPTURADO'
                      ORDER BY p.creado_en DESC
                      LIMIT 100
@@ -236,11 +239,14 @@ public class PagoSimuladoService {
         long clienteId = clienteId(correo);
         return jdbc.query("""
                 SELECT p.id, p.estado, p.id_servicio, p.id_producto,
-                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto, p.destino_ultimos4,
+                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto,
+                       COALESCE(sp.descripcion, '') AS leyenda_producto, t.referencia_interna_upc,
+                       p.destino_ultimos4,
                        p.monto, s.contabilizado - s.reservado AS disponible, p.creado_en
                   FROM simulacion_pagos p
                   JOIN simulacion_saldos s ON s.cuenta_id = p.cuenta_id
                   LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
+                  LEFT JOIN simulacion_tickets t ON t.pago_id = p.id
                  WHERE p.cliente_id = ? AND p.estado = 'CAPTURADO'
                  ORDER BY p.creado_en DESC
                  LIMIT 100
@@ -283,6 +289,7 @@ public class PagoSimuladoService {
         List<TicketSimulado> tickets = jdbc.query("""
                 SELECT t.folio, t.pago_id, t.resultado, p.id_servicio, p.id_producto,
                        COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto,
+                       COALESCE(sp.descripcion, '') AS leyenda_producto, t.referencia_interna_upc,
                        p.destino_ultimos4, p.monto, t.creado_en
                   FROM simulacion_tickets t
                   JOIN simulacion_pagos p ON p.id = t.pago_id
@@ -295,6 +302,8 @@ public class PagoSimuladoService {
                 rs.getString("id_servicio"),
                 rs.getString("id_producto"),
                 rs.getString("nombre_producto"),
+                rs.getString("leyenda_producto"),
+                rs.getString("referencia_interna_upc"),
                 "****" + rs.getString("destino_ultimos4"),
                 rs.getBigDecimal("monto"),
                 rs.getTimestamp("creado_en").toLocalDateTime(),
@@ -374,11 +383,14 @@ public class PagoSimuladoService {
     private PagoSimulado buscarPago(UUID id, long clienteId) {
         List<PagoSimulado> rows = jdbc.query("""
                 SELECT p.id, p.estado, p.id_servicio, p.id_producto,
-                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto, p.destino_ultimos4,
+                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto,
+                       COALESCE(sp.descripcion, '') AS leyenda_producto, t.referencia_interna_upc,
+                       p.destino_ultimos4,
                        p.monto, s.contabilizado - s.reservado AS disponible, p.creado_en
                   FROM simulacion_pagos p
                   JOIN simulacion_saldos s ON s.cuenta_id = p.cuenta_id
                   LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
+                  LEFT JOIN simulacion_tickets t ON t.pago_id = p.id
                  WHERE p.id = ? AND p.cliente_id = ?
                 """, PAGO_ROW_MAPPER, id, clienteId);
         if (rows.isEmpty()) {
@@ -521,6 +533,8 @@ public class PagoSimuladoService {
             rs.getString("id_servicio"),
             rs.getString("id_producto"),
             rs.getString("nombre_producto"),
+            rs.getString("leyenda_producto"),
+            rs.getString("referencia_interna_upc"),
             "****" + rs.getString("destino_ultimos4"),
             rs.getBigDecimal("monto"),
             rs.getBigDecimal("disponible"),
