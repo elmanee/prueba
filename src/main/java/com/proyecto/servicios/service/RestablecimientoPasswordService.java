@@ -5,11 +5,9 @@ import com.proyecto.servicios.entity.Usuario;
 import com.proyecto.servicios.exception.UsuarioNoEncontradoException;
 import com.proyecto.servicios.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +25,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class RestablecimientoPasswordService {
     private static final int SOLICITUDES_MAX = 3;
     private static final int TOKEN_INTENTOS_MAX = 5;
@@ -34,11 +33,8 @@ public class RestablecimientoPasswordService {
     private final JdbcTemplate jdbc;
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwordEncoder;
-    private final JavaMailSender mailSender;
+    private final MailjetEmailService correo;
     private final SecureRandom random = new SecureRandom();
-
-    @Value("${app.otp.from:}")
-    private String remitente;
 
     public void solicitarPublico(String correo, String origen) {
         validarCorreoConfigurado();
@@ -123,23 +119,20 @@ public class RestablecimientoPasswordService {
         jdbc.update("INSERT INTO restablecimientos_password(id, usuario_id, token_hash, expira_en) VALUES (?, ?, ?, ?)",
                 id, usuario.getId(), hash, Timestamp.from(expira));
         if (actorId != null) auditoria(actorId, "RESTABLECIMIENTO_PASSWORD_INICIADO", usuario.getId());
-        if (remitente == null || remitente.isBlank()) return;
+        if (!correo.estaConfigurado()) return;
         try {
-            SimpleMailMessage mail = new SimpleMailMessage();
-            mail.setFrom(remitente);
-            mail.setTo(usuario.getCorreo());
-            mail.setSubject("Restablecer contraseña");
-            mail.setText("Usa este código de un solo uso para cambiar tu contraseña: " + token +
-                    "\nVence en 30 minutos. Si no solicitaste el cambio, ignora este mensaje.");
-            mailSender.send(mail);
-        } catch (RuntimeException ignored) {
+            correo.enviarTexto(usuario.getCorreo(), "Restablecer contraseña",
+                    "Usa este código de un solo uso para cambiar tu contraseña: " + token +
+                            "\nVence en 30 minutos. Si no solicitaste el cambio, ignora este mensaje.");
+        } catch (RuntimeException ex) {
             // No se revela si el correo existe ni se registra el token en logs.
+            log.warn("No se pudo enviar el correo de restablecimiento por Mailjet: {}", ex.getClass().getSimpleName());
             jdbc.update("DELETE FROM restablecimientos_password WHERE id = ?", id);
         }
     }
 
     private void validarCorreoConfigurado() {
-        if (remitente == null || remitente.isBlank()) {
+        if (!correo.estaConfigurado()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "El servicio de correo no está disponible para restablecer la contraseña.");
         }
@@ -173,3 +166,4 @@ public class RestablecimientoPasswordService {
 
     private record ResetRow(UUID id, long usuarioId, String hash, Instant expira, int intentos, boolean usado) {}
 }
+

@@ -9,12 +9,10 @@ import com.proyecto.servicios.dto.SesionReemplazoDTO;
 import com.proyecto.servicios.exception.ConflictoSesionActivaException;
 import com.proyecto.servicios.security.UsuarioPrincipal;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +26,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OtpSesionService {
     private static final int OTP_SEGUNDOS = 180;
     private static final int SESION_SEGUNDOS = 7200;
@@ -37,12 +36,9 @@ public class OtpSesionService {
 
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
-    private final JavaMailSender mailSender;
+    private final MailjetEmailService correo;
     private final JwtTokenProvider tokenProvider;
     private final SecureRandom random = new SecureRandom();
-
-    @Value("${app.otp.from:}")
-    private String remitente;
 
     public OtpChallengeResponseDTO iniciar(UsuarioPrincipal usuario, String plataformaSolicitada) {
         validarCorreo();
@@ -56,6 +52,7 @@ public class OtpSesionService {
         try {
             enviarCodigo(usuario.getUsername(), codigo);
         } catch (RuntimeException ex) {
+            log.warn("No se pudo enviar el OTP por Mailjet: {}", ex.getClass().getSimpleName());
             jdbc.update("DELETE FROM usuario_desafios_otp WHERE id = ?", desafioId);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "SERVICIO_CORREO_NO_DISPONIBLE: no se pudo enviar el código OTP.");
@@ -81,6 +78,7 @@ public class OtpSesionService {
             validarCorreo();
             enviarCodigo(usuario.getUsername(), codigo);
         } catch (RuntimeException ex) {
+            log.warn("No se pudo reenviar el OTP por Mailjet: {}", ex.getClass().getSimpleName());
             jdbc.update("UPDATE usuario_desafios_otp SET verificado = TRUE WHERE id = ?", desafioId);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "SERVICIO_CORREO_NO_DISPONIBLE: no se pudo reenviar el código OTP.");
@@ -217,19 +215,15 @@ public class OtpSesionService {
     }
 
     private void validarCorreo() {
-        if (remitente == null || remitente.isBlank()) {
+        if (!correo.estaConfigurado()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "SERVICIO_CORREO_NO_DISPONIBLE: SMTP no está configurado.");
+                    "SERVICIO_CORREO_NO_DISPONIBLE: Mailjet no está configurado.");
         }
     }
 
     private void enviarCodigo(String correo, String codigo) {
-        SimpleMailMessage mensaje = new SimpleMailMessage();
-        mensaje.setFrom(remitente);
-        mensaje.setTo(correo);
-        mensaje.setSubject("Código de acceso");
-        mensaje.setText("Tu código de acceso es " + codigo + ". Vence en 3 minutos.");
-        mailSender.send(mensaje);
+        this.correo.enviarTexto(correo, "Código de acceso",
+                "Tu código de acceso es " + codigo + ". Vence en 3 minutos.");
     }
 
     private String nuevoCodigo() { return String.format("%06d", random.nextInt(1_000_000)); }
@@ -265,3 +259,4 @@ public class OtpSesionService {
                           String tokenConfirmacionHash, Instant confirmacionExpira) {}
     private record ActiveSession(UUID id, String plataforma, Instant creada) {}
 }
+
