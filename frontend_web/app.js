@@ -29,19 +29,19 @@ function toast(message, kind = 'ok') {
 
 function field(name, label, type = 'text', value = '', required = false, help = '') {
   const rules={
-    nombre:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'name'},segundoNombre:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'name'},
-    apellidoPaterno:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'family-name'},apellidoMaterno:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'family-name'},
+    nombre:{max:50,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ][A-Za-zÀ-ÖØ-öø-ÿÑñ .'-]*",filter:'person',auto:'name'},segundoNombre:{max:50,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ][A-Za-zÀ-ÖØ-öø-ÿÑñ .'-]*",filter:'person',auto:'name'},
+    apellidoPaterno:{max:50,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ][A-Za-zÀ-ÖØ-öø-ÿÑñ .'-]*",filter:'person',auto:'family-name'},apellidoMaterno:{max:50,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ][A-Za-zÀ-ÖØ-öø-ÿÑñ .'-]*",filter:'person',auto:'family-name'},
     telefonoMovil:{max:10,inputmode:'numeric',pattern:'[0-9]{10}',numeric:'integer',auto:'tel-national'},telefonoAlternativo:{max:10,inputmode:'numeric',pattern:'[0-9]{10}',numeric:'integer',auto:'tel-national'},
     codigoPostal:{max:5,inputmode:'numeric',pattern:'[0-9]{5}',numeric:'integer'},curp:{min:18,max:18,pattern:'[A-Za-z0-9]{18}',auto:'off'},rfc:{min:12,max:13,pattern:'[A-Za-zÑñ&]{3,4}[0-9]{6}[A-Za-z0-9]{3}',auto:'off'},
-    empresa:{max:100,pattern:"[\\p{L}\\p{N} .,'&()/-]+"},calle:{min:2,max:150},numeroExterior:{max:20,pattern:"[\\p{L}\\p{N} .#/-]+"},numeroInterior:{max:20,pattern:"[\\p{L}\\p{N} .#/-]+"},
+    empresa:{max:100,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ0-9 .,'&()/-]+",filter:'company'},calle:{min:2,max:150},numeroExterior:{max:20,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ0-9 .#/-]+"},numeroInterior:{max:20,pattern:"[A-Za-zÀ-ÖØ-öø-ÿÑñ0-9 .#/-]+"},
     ingresoMensual:{max:13,inputmode:'decimal',pattern:'[0-9]{1,10}(\\.[0-9]{1,2})?',numeric:'decimal'},monto:{max:13,inputmode:'decimal',pattern:'[0-9]{1,10}(\\.[0-9]{1,2})?',numeric:'decimal'},
     rawPassword:{min:6,max:72},passwordNueva:{min:8,max:72,pattern:'(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9])\\S+'},nuevaPassword:{min:8,max:72,pattern:'(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[@$!%*?&])[A-Za-z0-9@$!%*?&]+'},correo:{max:254},token:{max:200},
   }[name]||{};
   const isAmount=name==='ingresoMensual'||name==='monto';
   const inputType=isAmount?'text':type;
-  const attrs=[required?'required':'',rules.min?`minlength="${rules.min}"`:'',rules.max?`maxlength="${rules.max}"`:'',rules.pattern?`pattern="${esc(rules.pattern)}"`:'',rules.inputmode?`inputmode="${rules.inputmode}"`:'',rules.numeric?`data-numeric="${rules.numeric}"`:'',isAmount?'data-amount-input inputmode="decimal"':''].filter(Boolean).join(' ');
+  const attrs=[required?'required':'',rules.min?`minlength="${rules.min}"`:'',rules.max?`maxlength="${rules.max}"`:'',rules.pattern?`pattern="${esc(rules.pattern)}"`:'',rules.inputmode?`inputmode="${rules.inputmode}"`:'',rules.numeric?`data-numeric="${rules.numeric}"`:'',rules.filter?`data-filter="${rules.filter}"`:'',isAmount?'data-amount-input inputmode="decimal"':''].filter(Boolean).join(' ');
   const input=`<input name="${esc(name)}" type="${esc(inputType)}" value="${attr(value)}" ${attrs} autocomplete="${type === 'password' ? 'new-password' : rules.auto||'off'}" ${isAmount?'placeholder="0.00"':''}>`;
-  const control=type==='password'?`<span class="password-control">${input}<button class="password-toggle" type="button" data-toggle-password aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button></span>`:input;
+  const control=type==='password'?`<span class="password-control">${input}<button class="password-toggle" type="button" data-toggle-password aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button></span>`:isAmount?`<span class="money-control"><span class="money-prefix" aria-hidden="true">$</span>${input}</span>`:input;
   return `<label class="field"><span>${esc(label)}</span>${control}${help ? `<small>${esc(help)}</small>` : ''}</label>`;
 }
 
@@ -553,7 +553,7 @@ function render() {
     if(state.page==='restablecer') { renderReset(); return; }
     renderLanding(); return;
   }
-  if(state.page==='pagar') { app.innerHTML=renderPay();const amount=document.querySelector('#amount-input');amount.type='text';amount.inputMode='decimal';amount.dataset.amountInput='';amount.maxLength=13;amount.pattern='[0-9]{1,10}(\\.[0-9]{1,2})?';return; }
+  if(state.page==='pagar') { app.innerHTML=renderPay();const amount=document.querySelector('#amount-input');amount.type='text';amount.inputMode='decimal';amount.dataset.amountInput='';amount.maxLength=13;amount.pattern='[0-9]{1,10}(\\.[0-9]{1,2})?';const money=document.createElement('span');money.className='money-control';money.innerHTML='<span class="money-prefix" aria-hidden="true">$</span>';amount.before(money);money.append(amount);return; }
   if(state.page==='historial') { app.innerHTML=renderHistory(); return; }
   if(state.page==='perfil') { app.innerHTML=renderProfile(); return; }
   if(state.page==='gestion' && isExec()) { app.innerHTML=renderAdmin(); return; }
@@ -724,6 +724,9 @@ function updateAdminSectionDom(kind) {
 }
 
 for(const eventName of ['input','change'])document.addEventListener(eventName,event=>{
+  const filter=event.target.dataset?.filter;
+  if(filter==='person')event.target.value=event.target.value.replace(/[^\p{L} .'-]/gu,'');
+  if(filter==='company')event.target.value=event.target.value.replace(/[^\p{L}\p{N} .,'&()/-]/gu,'');
   const numeric=event.target.dataset?.numeric;
   if(numeric){
     const before=event.target.value;

@@ -317,6 +317,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 
+.money-control {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.money-control input {
+  padding-left: 31px;
+}
+
+.money-prefix {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--text-hushed);
+  font-size: .92rem;
+  font-weight: 500;
+  pointer-events: none;
+}
+
 .field input::placeholder {
   color: var(--grayDark);
 }
