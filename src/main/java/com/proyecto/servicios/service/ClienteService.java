@@ -83,7 +83,7 @@ public class ClienteService {
                 .estadoCivilId(dto.getEstadoCivilId())
                 .telefonoMovil(dto.getTelefonoMovil())
                 .telefonoAlternativo(normalizarTelefonoAlternativo(dto.getTelefonoAlternativo()))
-                .ocupacion(dto.getOcupacion())
+                .ocupacion(catalogos.ocupacion(dto.getOcupacion()))
                 .empresa(dto.getEmpresa())
                 .ingresoMensual(dto.getIngresoMensual())
                 .activo(true)
@@ -259,7 +259,7 @@ public class ClienteService {
         if (dto.getTelefonoAlternativo() != null) {
             cliente.setTelefonoAlternativo(normalizarTelefonoAlternativo(dto.getTelefonoAlternativo()));
         }
-        if (dto.getOcupacion() != null) cliente.setOcupacion(dto.getOcupacion());
+        if (dto.getOcupacion() != null) cliente.setOcupacion(catalogos.ocupacion(dto.getOcupacion()));
         if (dto.getEmpresa() != null) cliente.setEmpresa(dto.getEmpresa());
         if (dto.getIngresoMensual() != null) cliente.setIngresoMensual(dto.getIngresoMensual());
 

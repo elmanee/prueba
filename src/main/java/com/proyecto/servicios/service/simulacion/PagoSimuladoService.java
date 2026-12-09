@@ -26,18 +26,27 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class PagoSimuladoService {
     private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[A-Za-z0-9_-]{8,128}");
-    private static final ProductoSimulado SERVICIO_PRUEBA = new ProductoSimulado(
-            "9900", "990001", "Pago de servicio", "Servicio ficticio para demostrar el flujo de compra.",
-            "SERVICIOS", "REFERENCIA", new BigDecimal("1.00"), new BigDecimal("10000.00"), null, true);
-    private static final ProductoSimulado RECARGA_PRUEBA = new ProductoSimulado(
-            "78", "219", "Recarga telefónica", "Recarga ficticia con importe fijo para demostrar una compra.",
-            "TELEFONÍA", "TELEFONO", new BigDecimal("40.00"), new BigDecimal("40.00"),
-            new BigDecimal("40.00"), true);
 
     private final JdbcTemplate jdbc;
 
     public List<ProductoSimulado> productos() {
-        return List.of(SERVICIO_PRUEBA, RECARGA_PRUEBA);
+        return jdbc.query("""
+                SELECT id_servicio, id_producto, nombre, descripcion, categoria, destino,
+                       monto_minimo, monto_maximo, monto_fijo, disponible
+                  FROM simulacion_productos
+                 WHERE disponible = TRUE
+                 ORDER BY categoria, nombre, id_producto
+                """, (rs, row) -> new ProductoSimulado(
+                rs.getString("id_servicio"),
+                rs.getString("id_producto"),
+                rs.getString("nombre"),
+                rs.getString("descripcion"),
+                rs.getString("categoria"),
+                rs.getString("destino"),
+                rs.getBigDecimal("monto_minimo"),
+                rs.getBigDecimal("monto_maximo"),
+                rs.getBigDecimal("monto_fijo"),
+                rs.getBoolean("disponible")));
     }
 
     @Transactional(readOnly = true)
@@ -213,10 +222,12 @@ public class PagoSimuladoService {
     public List<PagoSimulado> historial(String correo, boolean historialAjeno) {
         if (historialAjeno) {
             return jdbc.query("""
-                    SELECT p.id, p.estado, p.id_servicio, p.id_producto, p.destino_ultimos4,
+                    SELECT p.id, p.estado, p.id_servicio, p.id_producto,
+                           COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto, p.destino_ultimos4,
                            p.monto, s.contabilizado - s.reservado AS disponible, p.creado_en
                       FROM simulacion_pagos p
                       JOIN simulacion_saldos s ON s.cuenta_id = p.cuenta_id
+                      LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
                      WHERE p.estado = 'CAPTURADO'
                      ORDER BY p.creado_en DESC
                      LIMIT 100
@@ -224,10 +235,12 @@ public class PagoSimuladoService {
         }
         long clienteId = clienteId(correo);
         return jdbc.query("""
-                SELECT p.id, p.estado, p.id_servicio, p.id_producto, p.destino_ultimos4,
+                SELECT p.id, p.estado, p.id_servicio, p.id_producto,
+                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto, p.destino_ultimos4,
                        p.monto, s.contabilizado - s.reservado AS disponible, p.creado_en
                   FROM simulacion_pagos p
                   JOIN simulacion_saldos s ON s.cuenta_id = p.cuenta_id
+                  LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
                  WHERE p.cliente_id = ? AND p.estado = 'CAPTURADO'
                  ORDER BY p.creado_en DESC
                  LIMIT 100
@@ -269,9 +282,11 @@ public class PagoSimuladoService {
         long clienteId = clienteId(correo);
         List<TicketSimulado> tickets = jdbc.query("""
                 SELECT t.folio, t.pago_id, t.resultado, p.id_servicio, p.id_producto,
+                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto,
                        p.destino_ultimos4, p.monto, t.creado_en
                   FROM simulacion_tickets t
                   JOIN simulacion_pagos p ON p.id = t.pago_id
+                  LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
                  WHERE t.pago_id = ? AND t.cliente_id = ?
                 """, (rs, row) -> new TicketSimulado(
                 rs.getObject("folio", UUID.class),
@@ -279,7 +294,7 @@ public class PagoSimuladoService {
                 rs.getString("resultado"),
                 rs.getString("id_servicio"),
                 rs.getString("id_producto"),
-                nombreProducto(rs.getString("id_producto")),
+                rs.getString("nombre_producto"),
                 "****" + rs.getString("destino_ultimos4"),
                 rs.getBigDecimal("monto"),
                 rs.getTimestamp("creado_en").toLocalDateTime(),
@@ -358,10 +373,12 @@ public class PagoSimuladoService {
 
     private PagoSimulado buscarPago(UUID id, long clienteId) {
         List<PagoSimulado> rows = jdbc.query("""
-                SELECT p.id, p.estado, p.id_servicio, p.id_producto, p.destino_ultimos4,
+                SELECT p.id, p.estado, p.id_servicio, p.id_producto,
+                       COALESCE(sp.nombre, 'Producto simulado') AS nombre_producto, p.destino_ultimos4,
                        p.monto, s.contabilizado - s.reservado AS disponible, p.creado_en
                   FROM simulacion_pagos p
                   JOIN simulacion_saldos s ON s.cuenta_id = p.cuenta_id
+                  LEFT JOIN simulacion_productos sp ON sp.id_producto = p.id_producto
                  WHERE p.id = ? AND p.cliente_id = ?
                 """, PAGO_ROW_MAPPER, id, clienteId);
         if (rows.isEmpty()) {
@@ -453,14 +470,6 @@ public class PagoSimuladoService {
         return actorId;
     }
 
-    private static String nombreProducto(String idProducto) {
-        return List.of(SERVICIO_PRUEBA, RECARGA_PRUEBA).stream()
-                .filter(producto -> producto.idProducto().equals(idProducto))
-                .map(ProductoSimulado::nombre)
-                .findFirst()
-                .orElse("Producto simulado");
-    }
-
     private void validarDestinoYMonto(ProductoSimulado producto, CrearPagoRequest request) {
         if (request.monto().compareTo(producto.montoMinimo()) < 0
                 || request.monto().compareTo(producto.montoMaximo()) > 0) {
@@ -506,12 +515,12 @@ public class PagoSimuladoService {
     private record Balance(BigDecimal contabilizado, BigDecimal reservado, BigDecimal disponible) {}
     private record PagoInterno(UUID id, long cuentaId, BigDecimal monto, String escenario, String estado) {}
 
-    private static final RowMapper<PagoSimulado> PAGO_ROW_MAPPER = (rs, row) -> new PagoSimulado(
+    private final RowMapper<PagoSimulado> PAGO_ROW_MAPPER = (rs, row) -> new PagoSimulado(
             rs.getObject("id", UUID.class),
             rs.getString("estado"),
             rs.getString("id_servicio"),
             rs.getString("id_producto"),
-            nombreProducto(rs.getString("id_producto")),
+            rs.getString("nombre_producto"),
             "****" + rs.getString("destino_ultimos4"),
             rs.getBigDecimal("monto"),
             rs.getBigDecimal("disponible"),

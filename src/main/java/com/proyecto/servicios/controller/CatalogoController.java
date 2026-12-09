@@ -30,9 +30,7 @@ public class CatalogoController {
         return ResponseEntity.ok(catalogos.estadosCiviles());
     }
     @GetMapping("/ocupaciones") public ResponseEntity<List<OpcionCatalogoDTO>> ocupaciones() {
-        return ResponseEntity.ok(List.of(new OpcionCatalogoDTO((short)1,"Administración"),
-                new OpcionCatalogoDTO((short)2,"Comercio"), new OpcionCatalogoDTO((short)3,"Docencia"),
-                new OpcionCatalogoDTO((short)4,"Ingeniería"), new OpcionCatalogoDTO((short)5,"Servicios")));
+        return ResponseEntity.ok(catalogos.ocupaciones());
     }
     @PostMapping("/codigos-postales/consultar")
     public ResponseEntity<List<AsentamientoDTO>> consultarCodigoPostal(@Valid @RequestBody CodigoPostalRequestDTO request) {

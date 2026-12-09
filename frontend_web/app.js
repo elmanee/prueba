@@ -5,7 +5,7 @@ const toastEl = document.querySelector('#toast');
 const state = {
   page: 'inicio', token: sessionStorage.getItem('gpago-token'), profile: null,
   client: null, accounts: [], simAccounts: [], simBalances: {}, products: [],
-  otp: null, conflict: null, postalOptions: [], searchClients: [], searchUsers: [],
+  otp: null, conflict: null, postalOptions: [], occupations: [], searchClients: [], searchUsers: [],
   history: [], payment: null, ticket: null, adminTab: 'clientes', profileTab: 'datos', selectedFundingAccountId: '',
   allClients: [], allUsers: [], clientQuery: '', userQuery: '', adminLoading: false, adminLoaded: false,
   clientStatus: 'all', clientSort: 'name-asc', clientPage: 1, clientPageSize: 10,
@@ -28,13 +28,29 @@ function toast(message, kind = 'ok') {
 }
 
 function field(name, label, type = 'text', value = '', required = false, help = '') {
-  const input=`<input name="${esc(name)}" type="${esc(type)}" value="${attr(value)}" ${required ? 'required' : ''} autocomplete="${type === 'password' ? 'new-password' : 'off'}">`;
+  const rules={
+    nombre:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'name'},segundoNombre:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'name'},
+    apellidoPaterno:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'family-name'},apellidoMaterno:{max:50,pattern:"[\\p{L}][\\p{L} .'-]*",auto:'family-name'},
+    telefonoMovil:{max:10,inputmode:'numeric',pattern:'[0-9]{10}',numeric:'integer',auto:'tel-national'},telefonoAlternativo:{max:10,inputmode:'numeric',pattern:'[0-9]{10}',numeric:'integer',auto:'tel-national'},
+    codigoPostal:{max:5,inputmode:'numeric',pattern:'[0-9]{5}',numeric:'integer'},curp:{min:18,max:18,pattern:'[A-Za-z0-9]{18}',auto:'off'},rfc:{min:12,max:13,pattern:'[A-Za-zÑñ&]{3,4}[0-9]{6}[A-Za-z0-9]{3}',auto:'off'},
+    empresa:{max:100,pattern:"[\\p{L}\\p{N} .,'&()/-]+"},calle:{min:2,max:150},numeroExterior:{max:20,pattern:"[\\p{L}\\p{N} .#/-]+"},numeroInterior:{max:20,pattern:"[\\p{L}\\p{N} .#/-]+"},
+    ingresoMensual:{max:13,inputmode:'decimal',pattern:'[0-9]{1,10}(\\.[0-9]{1,2})?',numeric:'decimal'},monto:{max:13,inputmode:'decimal',pattern:'[0-9]{1,10}(\\.[0-9]{1,2})?',numeric:'decimal'},
+    rawPassword:{min:6,max:72},passwordNueva:{min:8,max:72,pattern:'(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9])\\S+'},nuevaPassword:{min:8,max:72,pattern:'(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[@$!%*?&])[A-Za-z0-9@$!%*?&]+'},correo:{max:254},token:{max:200},
+  }[name]||{};
+  const isAmount=name==='ingresoMensual'||name==='monto';
+  const inputType=isAmount?'text':type;
+  const attrs=[required?'required':'',rules.min?`minlength="${rules.min}"`:'',rules.max?`maxlength="${rules.max}"`:'',rules.pattern?`pattern="${esc(rules.pattern)}"`:'',rules.inputmode?`inputmode="${rules.inputmode}"`:'',rules.numeric?`data-numeric="${rules.numeric}"`:'',isAmount?'data-amount-input inputmode="decimal"':''].filter(Boolean).join(' ');
+  const input=`<input name="${esc(name)}" type="${esc(inputType)}" value="${attr(value)}" ${attrs} autocomplete="${type === 'password' ? 'new-password' : rules.auto||'off'}" ${isAmount?'placeholder="0.00"':''}>`;
   const control=type==='password'?`<span class="password-control">${input}<button class="password-toggle" type="button" data-toggle-password aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button></span>`:input;
   return `<label class="field"><span>${esc(label)}</span>${control}${help ? `<small>${esc(help)}</small>` : ''}</label>`;
 }
 
 function select(name, label, options, required = true) {
   return `<label class="field"><span>${esc(label)}</span><select name="${esc(name)}" ${required ? 'required' : ''}><option value="">Selecciona una opción</option>${options.map(o => `<option value="${esc(o.id)}">${esc(o.descripcion)}</option>`).join('')}</select></label>`;
+}
+
+function catalogSelect(name,label,options,valueKey='id',selected=''){
+  return `<label class="field"><span>${esc(label)}</span><select name="${esc(name)}" required><option value="">Selecciona una opción</option>${options.map(o=>{const value=o[valueKey];return `<option value="${esc(value)}" ${String(value)===String(selected)?'selected':''}>${esc(o.descripcion)}</option>`;}).join('')}</select></label>`;
 }
 
 const entidadCurp = {'Aguascalientes':'AS','Baja California':'BC','Baja California Sur':'BS','Campeche':'CC','Coahuila':'CL','Colima':'CM','Chiapas':'CS','Chihuahua':'CH','Ciudad de México':'DF','Durango':'DG','Guanajuato':'GT','Guerrero':'GR','Hidalgo':'HG','Jalisco':'JC','Estado de México':'MC','Michoacán':'MN','Morelos':'MS','Nayarit':'NT','Nuevo León':'NL','Oaxaca':'OC','Puebla':'PL','Querétaro':'QT','Quintana Roo':'QR','San Luis Potosí':'SP','Sinaloa':'SL','Sonora':'SR','Tabasco':'TC','Tamaulipas':'TS','Tlaxcala':'TL','Veracruz':'VZ','Yucatán':'YN','Zacatecas':'ZS','Nacido en el extranjero':'NE'};
@@ -91,7 +107,7 @@ function renderLanding() {
 
 function renderOtp() {
   const challenge = state.otp;
-  app.innerHTML = `<div class="public-page">${publicHeader()}<main class="narrow-auth"><div class="auth-card otp-card"><div class="otp-symbol">${icon('envelope-check')}</div><div class="mini-kicker">VERIFICACIÓN DE SEGURIDAD</div><h1>Revisa tu correo</h1><p>Enviamos un código de acceso a <b>${esc(challenge?.correoEnmascarado || 'tu correo')}</b>. El código vence en tres minutos.</p><form id="otp-form" class="form-stack"><div class="form-error" id="otp-error"></div><label class="field otp-field"><span>Código de seis dígitos</span><input name="codigoOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required></label><button class="btn btn-primary full" type="submit">Verificar código ${icon('arrow-right')}</button></form><button class="text-button centered" data-action="resend-otp">Enviar otro código</button><button class="subtle-button centered" data-action="back-login">Volver al acceso</button></div></main></div>`;
+  app.innerHTML = `<div class="public-page">${publicHeader()}<main class="narrow-auth"><div class="auth-card otp-card"><div class="otp-symbol">${icon('envelope-check')}</div><div class="mini-kicker">VERIFICACIÓN DE SEGURIDAD</div><h1>Revisa tu correo</h1><p>Enviamos un código de acceso a <b>${esc(challenge?.correoEnmascarado || 'tu correo')}</b>. El código vence en tres minutos.</p><form id="otp-form" class="form-stack"><div class="form-error" id="otp-error"></div><label class="field otp-field"><span>Código de seis dígitos</span><input name="codigoOtp" inputmode="numeric" data-numeric="integer" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required></label><button class="btn btn-primary full" type="submit">Verificar código ${icon('arrow-right')}</button></form><button class="text-button centered" data-action="resend-otp">Enviar otro código</button><button class="subtle-button centered" data-action="back-login">Volver al acceso</button></div></main></div>`;
 }
 
 function renderConflict() {
@@ -100,9 +116,10 @@ function renderConflict() {
 }
 
 async function renderRegister() {
-  const [sexos, nacionalidades, estados] = await Promise.all([
-    api('/catalogos/sexos'), api('/catalogos/nacionalidades'), api('/catalogos/estados-civiles'),
+  const [sexos, nacionalidades, estados, ocupaciones] = await Promise.all([
+    api('/catalogos/sexos'), api('/catalogos/nacionalidades'), api('/catalogos/estados-civiles'),api('/catalogos/ocupaciones'),
   ]);
+  state.occupations=ocupaciones.data||[];
   const adultCutoff = new Date(); adultCutoff.setFullYear(adultCutoff.getFullYear() - 18);
   const maxBirthDate = `${adultCutoff.getFullYear()}-${String(adultCutoff.getMonth()+1).padStart(2,'0')}-${String(adultCutoff.getDate()).padStart(2,'0')}`;
   const step=(number,title,description,content)=>`<section class="form-section register-step" data-register-step="${number}" ${number===1?'':'hidden'}><div class="section-heading"><span>${String(number).padStart(2,'0')}</span><div><h2>${title}</h2><p>${description}</p></div></div>${content}</section>`;
@@ -110,9 +127,9 @@ async function renderRegister() {
     ${step(1,'Nombres','Escribe tu nombre como aparece en tus documentos.',`<div class="form-grid">${field('nombre','Nombre','text','',true)}${field('segundoNombre','Segundo nombre')}${field('apellidoPaterno','Apellido paterno','text','',true)}${field('apellidoMaterno','Apellido materno','text','',true)}</div>`)}
     ${step(2,'Nacimiento y nacionalidad','Completa tus datos de nacimiento.',`<div class="form-grid"><label class="field"><span>Fecha de nacimiento</span><input name="fechaNacimiento" type="date" max="${maxBirthDate}" required></label>${select('sexoId','Sexo',sexos.data)}${select('nacionalidadId','Nacionalidad',nacionalidades.data)}${select('estadoCivilId','Estado civil',estados.data)}${select('entidadNacimiento','Entidad de nacimiento',entidadesNacimiento)}</div>`)}
     ${step(3,'CURP y RFC','Te sugerimos una base editable con los datos que ya ingresaste.',`<div class="note-box"><span>${icon('exclamation-circle')}</span><p><b>Importante:</b> revisa tus datos y confirma que la CURP y el RFC coincidan con tus documentos antes de enviar. Puedes corregir cualquier carácter.</p></div><div class="form-grid"><label class="field"><span>CURP</span><input name="curp" type="text" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" autocomplete="off" autocapitalize="characters" required><small>18 caracteres exactos. Revisa tu constancia CURP.</small></label><label class="field"><span>RFC</span><input name="rfc" type="text" maxlength="13" minlength="13" pattern="[A-Za-zÑñ&]{4}[0-9]{6}[A-Za-z0-9]{3}" autocomplete="off" autocapitalize="characters" required><small>13 caracteres exactos. Revisa tu constancia fiscal.</small></label></div>`)}
-    ${step(4,'Domicilio','Busca tu código postal para elegir la colonia correcta.',`<div class="postal-search"><label class="field"><span>Código postal</span><input id="postal-code" name="codigoPostal" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="00000" required></label><button class="btn btn-outline" id="postal-search" type="button">Buscar colonia</button></div><label class="field"><span>Colonia y municipio</span><select name="asentamientoId" id="settlement-select" required><option value="">Primero consulta tu código postal</option></select></label><div class="form-grid"><label class="field"><span>País</span><input value="México" readonly></label>${field('calle','Calle','text','',true)}${field('numeroExterior','Número exterior','text','',true)}${field('numeroInterior','Número interior')}</div><input type="hidden" name="paisId" value="1">`)}
+    ${step(4,'Domicilio','Busca tu código postal para elegir la colonia correcta.',`<div class="postal-search"><label class="field"><span>Código postal</span><input id="postal-code" name="codigoPostal" inputmode="numeric" data-numeric="integer" maxlength="5" pattern="[0-9]{5}" placeholder="00000" required></label><button class="btn btn-outline" id="postal-search" type="button">Buscar colonia</button></div><label class="field"><span>Colonia y municipio</span><select name="asentamientoId" id="settlement-select" required><option value="">Primero consulta tu código postal</option></select></label><div class="form-grid"><label class="field"><span>País</span><input value="México" readonly></label>${field('calle','Calle','text','',true)}${field('numeroExterior','Número exterior','text','',true)}${field('numeroInterior','Número interior')}</div><input type="hidden" name="paisId" value="1">`)}
     ${step(5,'Contacto','Usaremos estos datos para proteger el acceso a tu cuenta.',`<div class="form-grid">${field('telefonoMovil','Celular (10 dígitos)','tel','',true)}${field('telefonoAlternativo','Teléfono alternativo','tel')}${field('correo','Correo electrónico','email','',true)}</div>`)}
-    ${step(6,'Ocupación','Cuéntanos un poco sobre tu actividad e ingresos.',`<div class="form-grid">${field('ocupacion','Ocupación','text','',true)}${field('empresa','Empresa','text','',true)}${field('ingresoMensual','Ingreso mensual (MXN)','number','',true)}</div>`)}
+    ${step(6,'Ocupación','Cuéntanos un poco sobre tu actividad e ingresos.',`<div class="form-grid">${catalogSelect('ocupacion','Ocupación',state.occupations,'descripcion')}${field('empresa','Empresa','text','',true)}${field('ingresoMensual','Ingreso mensual (MXN)','text','',true,'Hasta 2 decimales.')}</div>`)}
     ${step(7,'Seguridad y revisión','Verifica tus datos y crea una contraseña.',`<div class="note-box"><span>${icon('exclamation-circle')}</span><p><b>Importante:</b> revisa todos tus datos antes de enviar, especialmente tu CURP y RFC.</p></div><div id="register-review" class="register-review"></div><div class="form-grid">${field('rawPassword','Contraseña','password','',true,'Mínimo 6 caracteres.')}</div><label class="check-label consent"><input name="aceptaPrivacidad" type="checkbox" value="true" required> Acepto el aviso de privacidad.</label>`)}
     <div class="form-error" id="register-error"></div><div class="register-actions"><button class="btn btn-outline" type="button" data-register-prev hidden>${icon('arrow-left')} Anterior</button><button class="btn btn-primary" type="button" data-register-next>Siguiente ${icon('arrow-right')}</button><button class="btn btn-primary" type="submit" data-register-submit hidden>Crear mi cuenta ${icon('arrow-right')}</button></div>
   </form></main></div>`;
@@ -188,15 +205,15 @@ function renderProfile() {
   const datosPanel = `<form id="profile-personal-form" class="profile-panel">
     <div class="profile-group">
       <div class="profile-group-head"><span class="mini-kicker">IDENTIDAD</span><h3>Nombre completo</h3></div>
-      <div class="form-grid">${field('nombre','Nombre','text',c.nombre)}${field('apellidoPaterno','Apellido paterno','text',c.apellidoPaterno)}${field('apellidoMaterno','Apellido materno','text',c.apellidoMaterno)}</div>
+      <div class="form-grid">${field('nombre','Nombre','text',c.nombre,true)}${field('apellidoPaterno','Apellido paterno','text',c.apellidoPaterno,true)}${field('apellidoMaterno','Apellido materno','text',c.apellidoMaterno,true)}</div>
     </div>
     <div class="profile-group">
       <div class="profile-group-head"><span class="mini-kicker">CONTACTO</span><h3>Medios de contacto</h3></div>
-      <div class="form-grid">${field('correo','Correo electrónico','email',c.correo)}${field('telefonoMovil','Celular','tel',c.telefonoMovil)}${field('telefonoAlternativo','Teléfono alternativo','tel',c.telefonoAlternativo || '')}</div>
+      <div class="form-grid">${field('correo','Correo electrónico','email',c.correo,true)}${field('telefonoMovil','Celular','tel',c.telefonoMovil,true)}${field('telefonoAlternativo','Teléfono alternativo','tel',c.telefonoAlternativo || '')}</div>
     </div>
     <div class="profile-group">
       <div class="profile-group-head"><span class="mini-kicker">ACTIVIDAD</span><h3>Ocupación</h3></div>
-      <div class="form-grid">${field('ocupacion','Ocupación','text',c.ocupacion || '')}${field('empresa','Empresa','text',c.empresa || '')}</div>
+      <div class="form-grid">${catalogSelect('ocupacion','Ocupación',state.occupations,'descripcion',c.ocupacion||'')}${field('empresa','Empresa','text',c.empresa || '',true)}</div>
     </div>
     <div class="profile-actions"><button class="btn btn-primary" type="submit">Guardar datos personales ${icon('arrow-right')}</button></div>
   </form>`;
@@ -204,7 +221,7 @@ function renderProfile() {
   const domicilioPanel = `<form id="profile-address-form" class="profile-panel">
     <div class="profile-group">
       <div class="profile-group-head"><span class="mini-kicker">UBICACIÓN REGISTRADA</span><h3>Dirección</h3></div>
-      <div class="form-grid">${field('calle','Calle','text',d.calle || '')}${field('numeroExterior','Número exterior','text',d.numeroExterior || '')}${field('codigoPostal','Código postal','text',d.codigoPostal || '')}<label class="field"><span>País</span><input value="México" readonly><input type="hidden" name="paisId" value="${esc(d.paisId || 1)}"></label></div>
+      <div class="form-grid">${field('calle','Calle','text',d.calle || '',true)}${field('numeroExterior','Número exterior','text',d.numeroExterior || '',true)}${field('codigoPostal','Código postal','text',d.codigoPostal || '',true)}<label class="field"><span>País</span><input value="México" readonly><input type="hidden" name="paisId" value="${esc(d.paisId || 1)}"></label></div>
     </div>
     <div class="profile-actions"><button class="btn btn-primary" type="submit">Guardar domicilio ${icon('arrow-right')}</button></div>
   </form>`;
@@ -536,7 +553,7 @@ function render() {
     if(state.page==='restablecer') { renderReset(); return; }
     renderLanding(); return;
   }
-  if(state.page==='pagar') { app.innerHTML=renderPay(); return; }
+  if(state.page==='pagar') { app.innerHTML=renderPay();const amount=document.querySelector('#amount-input');amount.type='text';amount.inputMode='decimal';amount.dataset.amountInput='';amount.maxLength=13;amount.pattern='[0-9]{1,10}(\\.[0-9]{1,2})?';return; }
   if(state.page==='historial') { app.innerHTML=renderHistory(); return; }
   if(state.page==='perfil') { app.innerHTML=renderProfile(); return; }
   if(state.page==='gestion' && isExec()) { app.innerHTML=renderAdmin(); return; }
@@ -546,11 +563,11 @@ function render() {
 async function loadSession(token) {
   renderAppSkeleton();
   const me=await api('/auth/me',{token}); state.profile=me.data;
-  const [client,accounts,simAccounts,products]=await Promise.all([
+  const [client,accounts,simAccounts,products,occupations]=await Promise.all([
     api('/api/v1/clientes/me',{token}),api('/api/v1/cuentas/me',{token}),
-    api('/api/simulacion/cuentas',{token}),api('/api/simulacion/productos',{token}),
+    api('/api/simulacion/cuentas',{token}),api('/api/simulacion/productos',{token}),api('/catalogos/ocupaciones'),
   ]);
-  state.client=client.data; state.accounts=accounts.data || []; state.simAccounts=simAccounts.data || []; state.products=products.data || [];
+  state.client=client.data; state.accounts=accounts.data || []; state.simAccounts=simAccounts.data || []; state.products=products.data || [];state.occupations=occupations.data||[];
   const balances=await Promise.all(state.simAccounts.map(async a=>{try{return [a.cuentaId,(await api(`/api/simulacion/cuentas/${a.cuentaId}/saldo`,{token})).data];}catch{return [a.cuentaId,null];}}));
   state.simBalances=Object.fromEntries(balances.filter(x=>x[1]));
   if (isExec()) loadAdminData(true).catch(() => {});
@@ -707,6 +724,16 @@ function updateAdminSectionDom(kind) {
 }
 
 for(const eventName of ['input','change'])document.addEventListener(eventName,event=>{
+  const numeric=event.target.dataset?.numeric;
+  if(numeric){
+    const before=event.target.value;
+    if(numeric==='integer')event.target.value=before.replace(/\D/g,'');
+    else {const cleaned=before.replace(/[^0-9.]/g,'');const dot=cleaned.indexOf('.');event.target.value=dot<0?cleaned:cleaned.slice(0,dot+1)+cleaned.slice(dot+1).replace(/\./g,'').slice(0,2);}
+  }
+  if(event.target.id==='destination-input'&&event.target.pattern==='[0-9]{10}')event.target.value=event.target.value.replace(/\D/g,'').slice(0,10);
+  if(event.target.hasAttribute('data-amount-input')){
+    const cleaned=event.target.value.replace(/[^0-9.]/g,'');const dot=cleaned.indexOf('.');event.target.value=dot<0?cleaned:cleaned.slice(0,dot+1)+cleaned.slice(dot+1).replace(/\./g,'').slice(0,2);
+  }
   const adminFilter=event.target.dataset?.adminFilter;
   if(adminFilter==='clients'){
     state.clientQuery=event.target.value;
@@ -737,6 +764,8 @@ for(const eventName of ['input','change'])document.addEventListener(eventName,ev
 
 document.addEventListener('submit', async event => {
   const form=event.target;event.preventDefault();
+  const invalidControl=form.id==='register-form'?null:[...form.querySelectorAll('input,select,textarea')].find(control=>!control.checkValidity());
+  if(invalidControl){invalidControl.reportValidity();return;}
   const submitButton=form.querySelector('button[type="submit"]');
   const originalButton=submitButton?.innerHTML;
   if(submitButton){submitButton.disabled=true;submitButton.innerHTML=`<span class="button-spinner" aria-hidden="true"></span> Procesando…`;}

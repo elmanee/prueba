@@ -24,10 +24,27 @@ public class CatalogoService {
     public List<OpcionCatalogoDTO> paises() { return opciones("cat_paises"); }
     @Transactional(readOnly = true)
     public List<OpcionCatalogoDTO> estadosCiviles() { return opciones("cat_estados_civiles"); }
+    @Transactional(readOnly = true)
+    public List<OpcionCatalogoDTO> ocupaciones() { return opciones("cat_ocupaciones"); }
 
     public String sexo(Short id) { return descripcion("cat_sexos", id); }
     public String nacionalidad(Short id) { return descripcion("cat_nacionalidades", id); }
     public String estadoCivil(Short id) { return descripcion("cat_estados_civiles", id); }
+
+    @Transactional(readOnly = true)
+    public String ocupacion(String value) {
+        if (value == null || value.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La ocupación es obligatoria.");
+        }
+        try {
+            return jdbc.queryForObject(
+                    "SELECT descripcion FROM cat_ocupaciones WHERE LOWER(TRIM(descripcion)) = LOWER(TRIM(?)) AND activo = TRUE",
+                    String.class, value);
+        } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Selecciona una ocupación disponible en el catálogo.");
+        }
+    }
 
     @Transactional(readOnly = true)
     public AsentamientoDTO asentamiento(Integer id, String codigoPostal) {
